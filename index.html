@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Casanova.app</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d0c0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Casanova">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<!-- Supabase se carga directo desde un CDN, sin necesidad de npm ni build tools -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap');
+  :root{
+    --black:#0d0c0d; --charcoal:#19171a; --card:#211e22;
+    --crimson:#8c1c2b; --crimson-bright:#c22b3f;
+    --brass:#b8793e; --brass-light:#d9a366;
+    --text:#efe9e2; --muted:#8a8489; --line:rgba(239,233,226,0.08);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--black); color:var(--text); font-family:'Inter', sans-serif;}
+  .cv-root{max-width:980px; margin:0 auto; padding:0 0 70px;}
+  .cv-hero{padding:48px 24px 30px; border-bottom:1px solid var(--line); position:relative; overflow:hidden;}
+  .cv-hero::after{content:''; position:absolute; right:-60px; top:-60px; width:280px; height:280px; background:radial-gradient(circle, rgba(140,28,43,0.35), transparent 70%); pointer-events:none;}
+  .cv-kicker{font-family:'JetBrains Mono', monospace; font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--brass-light); margin-bottom:14px; display:block;}
+  .cv-name{font-family:'Bebas Neue', sans-serif; font-size:clamp(52px,10vw,88px); line-height:.85; margin:0;}
+  .cv-name .dot{color:var(--crimson-bright);}
+  .cv-tag{font-family:'JetBrains Mono', monospace; font-size:13px; color:var(--brass-light); margin:16px 0 0; max-width:480px; line-height:1.6;}
+
+  .cv-view-switch{display:flex; padding:0 24px; margin-top:6px;}
+  .cv-view-btn{background:none; border:none; color:var(--muted); font-family:'Inter'; font-size:13.5px; font-weight:600; padding:16px 18px 12px; cursor:pointer; border-bottom:2px solid transparent;}
+  .cv-view-btn.active{color:var(--text); border-bottom-color:var(--brass-light);}
+
+  .cv-rail{display:flex; padding:0 24px; margin-top:4px; overflow-x:auto;}
+  .cv-step{flex:1; min-width:110px; padding:16px 8px 14px; cursor:pointer; border-bottom:1px solid var(--line);}
+  .cv-step.active{border-bottom-color:var(--crimson-bright);}
+  .cv-step .n{font-family:'Bebas Neue'; font-size:22px; color:var(--line); display:block; line-height:1;}
+  .cv-step.active .n{color:var(--crimson-bright);}
+  .cv-step .t{font-size:12px; font-weight:600; color:var(--muted); margin-top:4px;}
+  .cv-step.active .t{color:var(--text);}
+
+  .cv-body{padding:30px 24px;}
+  .cv-phase-desc{font-size:14.5px; color:var(--muted); max-width:560px; margin-bottom:24px; line-height:1.55; border-left:2px solid var(--crimson); padding-left:14px;}
+
+  .cv-line{background:var(--card); border:1px solid var(--line); padding:20px 22px; margin-bottom:10px;}
+  .cv-line .cat{font-family:'JetBrains Mono'; font-size:10.5px; color:var(--brass-light); text-transform:uppercase; letter-spacing:.08em; display:block; margin-bottom:10px;}
+  .cv-line .cat.by-user{color:var(--crimson-bright);}
+  .cv-line p{margin:0 0 14px; font-size:15.5px; line-height:1.5; font-weight:500;}
+  .cv-line-foot{display:flex; align-items:center; gap:12px; flex-wrap:wrap;}
+  .cv-btn{background:none; border:1px solid var(--line); color:var(--text); font-size:12px; font-weight:600; padding:7px 13px; cursor:pointer;}
+  .cv-btn:hover{border-color:var(--crimson-bright); color:var(--crimson-bright);}
+  .cv-vote{display:flex; gap:5px; margin-left:auto;}
+  .cv-vote button{background:var(--charcoal); border:1px solid var(--line); color:var(--muted); font-size:13px; padding:6px 10px; cursor:pointer;}
+  .cv-eff{font-family:'JetBrains Mono'; font-size:11.5px; color:var(--brass-light);}
+
+  .cv-submit{background:var(--card); border:1px solid var(--line); padding:18px 20px; margin-bottom:20px;}
+  .cv-submit h4{font-family:'Bebas Neue'; font-size:22px; margin:0 0 10px;}
+  .cv-submit textarea, .cv-submit input{width:100%; background:var(--charcoal); border:1px solid var(--line); color:var(--text); font-family:'Inter'; font-size:13.5px; padding:9px 11px; margin-bottom:8px;}
+  .cv-submit textarea{min-height:60px;}
+  .cv-section-title{font-family:'JetBrains Mono'; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.12em; margin:22px 0 12px;}
+  .cv-note{font-size:12px; color:var(--muted); text-align:center; margin-top:36px; padding:0 24px;}
+  .cv-error{background:#3a1418; border:1px solid var(--crimson); color:var(--text); padding:14px 18px; margin:20px 24px; font-size:13px;}
+
+  .cv-coach select{width:100%; background:var(--charcoal); border:1px solid var(--line); color:var(--text); font-family:'Inter'; font-size:13.5px; padding:9px 11px; margin-bottom:14px;}
+  .cv-upload{border:1.5px dashed var(--line); padding:26px; text-align:center; cursor:pointer;}
+  .cv-upload:hover{border-color:var(--brass);}
+  .cv-upload input{display:none;}
+  .cv-upload .lbl{font-size:13px; color:var(--muted);}
+  .cv-preview{max-width:200px; margin:16px auto 0; display:block;}
+  .cv-suggestion{background:var(--card); border-left:2px solid var(--brass); padding:12px 16px; margin-bottom:8px; font-size:14px; display:flex; justify-content:space-between; gap:10px; align-items:flex-start;}
+  .cv-loading{color:var(--muted); font-size:13px; font-family:'JetBrains Mono'; text-align:center; padding:14px;}
+
+  .cv-tip{background:var(--card); border:1px solid var(--line); padding:18px 20px; margin-bottom:10px;}
+  .cv-tip .tip-title{font-family:'Bebas Neue'; font-size:19px; letter-spacing:.02em; margin:0 0 8px;}
+  .cv-tip p{margin:0; font-size:14px; line-height:1.55; color:var(--text);}
+
+  .cv-mode-switch{display:flex; gap:8px; margin-bottom:18px;}
+  .cv-mode-btn{flex:1; background:var(--charcoal); border:1px solid var(--line); color:var(--muted); font-family:'Inter'; font-size:13px; font-weight:600; padding:10px; cursor:pointer;}
+  .cv-mode-btn.active{border-color:var(--brass); color:var(--text);}
+  .cv-finewarn{font-size:11px; color:var(--muted); margin-top:14px; line-height:1.5; font-style:italic;}
+  #perfil-bio{width:100%; background:var(--charcoal); border:1px solid var(--line); color:var(--text); font-family:'Inter'; font-size:13.5px; padding:9px 11px; margin-bottom:14px; min-height:50px;}
+
+  .cv-chat{display:flex; flex-direction:column; gap:10px; margin-bottom:16px; min-height:200px;}
+  .cv-msg{max-width:80%; padding:10px 14px; font-size:14px; line-height:1.5;}
+  .cv-msg.user{align-self:flex-end; background:var(--crimson); color:var(--text);}
+  .cv-msg.assistant{align-self:flex-start; background:var(--card); border:1px solid var(--line);}
+  .cv-chat-input{display:flex; gap:8px; position:sticky; bottom:0; background:var(--black); padding-top:8px;}
+  .cv-chat-input textarea{flex:1; background:var(--charcoal); border:1px solid var(--line); color:var(--text); font-family:'Inter'; font-size:13.5px; padding:10px 12px; min-height:44px; max-height:120px; resize:none;}
+  .cv-chat-input button{background:var(--crimson-bright); border:none; color:var(--text); font-weight:700; padding:0 18px; cursor:pointer;}
+</style>
+</head>
+<body>
+
+<div class="cv-root">
+  <div class="cv-hero">
+    <span class="cv-kicker">Confianza. Ritmo. Cierre.</span>
+    <h1 class="cv-name">CASANOVA<span class="dot">.</span>APP</h1>
+    <p class="cv-tag">Nadie liga por suerte. Liga quien sabe leer el momento antes que los demás.</p>
+  </div>
+
+  <div class="cv-view-switch">
+    <button class="cv-view-btn active" data-view="fases">Fases</button>
+    <button class="cv-view-btn" data-view="comunidad">Comunidad</button>
+    <button class="cv-view-btn" data-view="pantallazo">Pantallazo</button>
+    <button class="cv-view-btn" data-view="consejos">Consejos</button>
+    <button class="cv-view-btn" data-view="coach">Coach</button>
+  </div>
+
+  <div id="config-error"></div>
+
+  <div id="view-fases">
+    <div class="cv-rail" id="rail"></div>
+    <div class="cv-body">
+      <p class="cv-phase-desc" id="phase-desc"></p>
+      <div id="lines-container"></div>
+    </div>
+  </div>
+
+  <div id="view-comunidad" style="display:none;">
+    <div class="cv-body">
+      <div class="cv-submit">
+        <h4>Añade tu frase</h4>
+        <input type="text" id="community-cat" placeholder="Categoría (ej: 'callback a foto', 'humor')">
+        <textarea id="community-text" placeholder="Escribe la frase que quieres compartir con la comunidad..."></textarea>
+        <button class="cv-btn" onclick="submitCommunity()">Publicar</button>
+      </div>
+      <div class="cv-section-title">Frases oficiales</div>
+      <div id="official-list"></div>
+      <div class="cv-section-title">Frases de la comunidad</div>
+      <div id="community-list"></div>
+    </div>
+  </div>
+
+  <div id="view-pantallazo" style="display:none;">
+    <div class="cv-body cv-coach">
+      <div class="cv-mode-switch">
+        <button class="cv-mode-btn active" id="mode-chat-btn" onclick="setMode('chat')">Analizar conversación</button>
+        <button class="cv-mode-btn" id="mode-perfil-btn" onclick="setMode('perfil')">Generar apertura</button>
+      </div>
+
+      <div id="mode-chat-view">
+        <p class="cv-phase-desc">Sube una captura de tu conversación y te sugerimos 3 frases para continuar, según en qué punto estés.</p>
+        <select id="pantallazo-fase">
+          <option value="apertura">Apertura — todavía no ha contestado o acaba de hacerlo</option>
+          <option value="temas">Temas de conversación — ya hay ida y vuelta</option>
+          <option value="profundizacion" selected>Profundización — hay complicidad, quizá toca proponer plan</option>
+          <option value="reanimacion">Reanimación — la conversación se enfrió</option>
+        </select>
+        <label class="cv-upload" id="upload-zone">
+          <input type="file" accept="image/*" onchange="handleUpload(event)">
+          <span class="lbl">Toca para subir una captura de la conversación</span>
+        </label>
+        <div id="coach-result"></div>
+      </div>
+
+      <div id="mode-perfil-view" style="display:none;">
+        <p class="cv-phase-desc">Sube una captura del perfil (foto y/o bio) y te generamos 3 aperturas basadas en algo concreto que veamos.</p>
+        <textarea id="perfil-bio" placeholder="Opcional: pega aquí su biografía si quieres darle más contexto"></textarea>
+        <label class="cv-upload" id="upload-zone-perfil">
+          <input type="file" accept="image/*" onchange="handleUploadPerfil(event)">
+          <span class="lbl">Toca para subir una captura del perfil</span>
+        </label>
+        <div id="perfil-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-consejos" style="display:none;">
+    <div class="cv-body">
+      <p class="cv-phase-desc">Cuándo y cómo mandar audios o fotos para que sumen a la conversación en vez de sentirse forzados.</p>
+      <div id="tips-container"></div>
+    </div>
+  </div>
+
+  <div id="view-coach" style="display:none;">
+    <div class="cv-body">
+      <p class="cv-phase-desc">Cuéntame la situación (qué te dijo, en qué fase estás, qué frase estás pensando mandar) y te ayudo en tiempo real, como una conversación normal.</p>
+      <div class="cv-chat" id="chat-messages"></div>
+      <div class="cv-chat-input">
+        <textarea id="chat-input" placeholder="Ej: me dijo 'jaja gracias' y no sé cómo seguir..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatMessage();}"></textarea>
+        <button onclick="sendChatMessage()">Enviar</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="cv-note">Casanova.app — conectado a Supabase en tiempo real.</p>
+</div>
+
+<script>
+  // ============================================================
+  // 1) CONFIGURA AQUÍ TUS CLAVES DE SUPABASE
+  //    (Project Settings → API en tu proyecto de Supabase)
+  // ============================================================
+  const SUPABASE_URL = 'https://uzgzbrbkllnvcdhjnsoo.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_jRYUoBQxTVC63NHAJmSxCQ_SflB6_jT';
+
+  let sb = null;
+  if (SUPABASE_URL.includes('TU-PROYECTO')) {
+    document.getElementById('config-error').innerHTML =
+      '<div class="cv-error">Todavía no has puesto tus claves de Supabase. Edita este archivo, busca SUPABASE_URL y SUPABASE_ANON_KEY cerca del final, y pon las tuyas (las encuentras en Supabase → Project Settings → API).</div>';
+  } else {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+
+  const PHASES = [
+    { id:'apertura', n:'01', title:'Aperturas', desc:'El primer mensaje no busca impresionar. Busca una sola cosa: que conteste.' },
+    { id:'temas', n:'02', title:'Temas de conversación', desc:'Ya contestó. Ahora se construye ritmo — se reacciona a lo que dice, no se acumulan preguntas nuevas.' },
+    { id:'profundizacion', n:'03', title:'Profundización', desc:'Se conecta con algo concreto y real, se mantiene tensión, y cuando ya hay complicidad se propone el plan como algo natural.' },
+    { id:'reanimacion', n:'04', title:'Reanimación de chat', desc:'La conversación se enfrió. Un solo intento, sin insistencia después.' }
+  ];
+
+  let current = 0;
+
+  function esc(s){ return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function effLabel(l){
+    const total = (l.up_votes||0) + (l.down_votes||0);
+    if(total === 0) return 'Sin valoraciones todavía';
+    return `${Math.round((l.up_votes/total)*100)}% dice que le funcionó · ${total} votos`;
+  }
+
+  function renderRail(){
+    document.getElementById('rail').innerHTML = PHASES.map((p,i) => `
+      <div class="cv-step ${i===current?'active':''}" onclick="selectPhase(${i})">
+        <span class="n">${p.n}</span><span class="t">${p.title}</span>
+      </div>
+    `).join('');
+  }
+  window.selectPhase = function(i){ current = i; renderRail(); renderPhase(); };
+
+  async function renderPhase(){
+    const phase = PHASES[current];
+    document.getElementById('phase-desc').textContent = phase.desc;
+    const container = document.getElementById('lines-container');
+    if(!sb){ container.innerHTML = ''; return; }
+    const { data, error } = await sb.from('official_lines').select('*').eq('phase', phase.id);
+    if(error){ container.innerHTML = `<div class="cv-error">Error cargando frases: ${esc(error.message)}</div>`; return; }
+    container.innerHTML = data.map(l => `
+      <div class="cv-line">
+        <span class="cat">${esc(l.category)}</span>
+        <p>${esc(l.text)}</p>
+        <div class="cv-line-foot">
+          <button class="cv-btn" onclick="navigator.clipboard.writeText('${esc(l.text).replace(/'/g,"\\'")}')">Copiar</button>
+          <span class="cv-eff">${effLabel(l)}</span>
+          <div class="cv-vote">
+            <button onclick="vote('${l.id}','official','up')">👍</button>
+            <button onclick="vote('${l.id}','official','down')">👎</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.vote = async function(id, table, direction){
+    if(!sb) return;
+    await sb.rpc('vote_line', { p_id: id, p_table: table, p_direction: direction });
+    if(table==='official') renderPhase(); else renderCommunity();
+  };
+
+  window.submitCommunity = async function(){
+    if(!sb) return;
+    const text = document.getElementById('community-text').value.trim();
+    const cat = document.getElementById('community-cat').value.trim() || 'general';
+    if(!text) return;
+    await sb.from('community_lines').insert([{ text, category: cat }]);
+    document.getElementById('community-text').value = '';
+    document.getElementById('community-cat').value = '';
+    renderCommunity();
+  };
+
+  async function renderCommunity(){
+    if(!sb) return;
+    const { data: official } = await sb.from('official_lines').select('*');
+    document.getElementById('official-list').innerHTML = (official||[]).map(l => `
+      <div class="cv-line">
+        <span class="cat">${esc(l.category)}</span>
+        <p>${esc(l.text)}</p>
+        <div class="cv-line-foot">
+          <button class="cv-btn" onclick="navigator.clipboard.writeText('${esc(l.text).replace(/'/g,"\\'")}')">Copiar</button>
+          <span class="cv-eff">${effLabel(l)}</span>
+          <div class="cv-vote">
+            <button onclick="vote('${l.id}','official','up')">👍</button>
+            <button onclick="vote('${l.id}','official','down')">👎</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    const { data: community } = await sb.from('community_lines').select('*');
+    const sorted = (community||[]).sort((a,b) => (b.up_votes-b.down_votes)-(a.up_votes-a.down_votes));
+    document.getElementById('community-list').innerHTML = sorted.length ? sorted.map(l => `
+      <div class="cv-line">
+        <span class="cat by-user">comunidad · ${esc(l.category)}</span>
+        <p>${esc(l.text)}</p>
+        <div class="cv-line-foot">
+          <button class="cv-btn" onclick="navigator.clipboard.writeText('${esc(l.text).replace(/'/g,"\\'")}')">Copiar</button>
+          <span class="cv-eff">${effLabel(l)}</span>
+          <div class="cv-vote">
+            <button onclick="vote('${l.id}','community','up')">👍</button>
+            <button onclick="vote('${l.id}','community','down')">👎</button>
+          </div>
+        </div>
+      </div>
+    `).join('') : '<p style="color:var(--muted); font-size:13px;">Todavía no hay frases de la comunidad. Sé el primero.</p>';
+  }
+
+  window.setMode = function(mode){
+    document.getElementById('mode-chat-btn').classList.toggle('active', mode==='chat');
+    document.getElementById('mode-perfil-btn').classList.toggle('active', mode==='perfil');
+    document.getElementById('mode-chat-view').style.display = mode==='chat' ? 'block' : 'none';
+    document.getElementById('mode-perfil-view').style.display = mode==='perfil' ? 'block' : 'none';
+  };
+
+  window.handleUploadPerfil = function(event){
+    const file = event.target.files[0];
+    if(!file) return;
+    const resultEl = document.getElementById('perfil-result');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const base64 = reader.result.split(',')[1];
+      const mediaType = file.type || 'image/jpeg';
+      const bioText = document.getElementById('perfil-bio').value.trim();
+      resultEl.innerHTML = `<img class="cv-preview" src="${reader.result}"><div class="cv-loading">Leyendo el perfil...</div>`;
+      try{
+        const response = await fetch('/api/generar-apertura', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ imageBase64: base64, mediaType, bioText })
+        });
+        const data = await response.json();
+        if(data.error) throw new Error(data.error);
+        resultEl.innerHTML = `
+          <img class="cv-preview" src="${reader.result}">
+          ${data.openers.map(s => `
+            <div class="cv-suggestion">
+              <span>${esc(s)}</span>
+              <button class="cv-btn" onclick="navigator.clipboard.writeText('${esc(s).replace(/'/g,"\\'")}')">Copiar</button>
+            </div>
+          `).join('')}
+          <p class="cv-finewarn">Consejo: son un punto de partida, no las mandes tal cual. Ajústalas a tu forma de hablar y a lo que de verdad ves en el perfil — así suenan a ti, no a plantilla.</p>
+        `;
+      }catch(e){
+        resultEl.innerHTML = `<img class="cv-preview" src="${reader.result}"><div class="cv-error">No se pudo generar la apertura. Revisa que /api/generar-apertura esté desplegado y tenga tu clave configurada.</div>`;
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  window.handleUpload = function(event){
+    const file = event.target.files[0];
+    if(!file) return;
+    const resultEl = document.getElementById('coach-result');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const base64 = reader.result.split(',')[1];
+      const mediaType = file.type || 'image/jpeg';
+      const faseSeleccionada = document.getElementById('pantallazo-fase').value;
+      const contextos = {
+        apertura: 'Fase de apertura: todavía no ha contestado o acaba de responder por primera vez.',
+        temas: 'Fase de temas de conversación: ya hay ida y vuelta, toca mantener ritmo.',
+        profundizacion: 'Fase de profundización: hay complicidad construida, puede tocar proponer un plan.',
+        reanimacion: 'Fase de reanimación: la conversación se enfrió, se busca un único intento de rescate.'
+      };
+      resultEl.innerHTML = `<img class="cv-preview" src="${reader.result}"><div class="cv-loading">Leyendo la conversación...</div>`;
+      try{
+        const response = await fetch('/api/analizar-captura', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ imageBase64: base64, mediaType, phaseContext: contextos[faseSeleccionada] })
+        });
+        const data = await response.json();
+        if(data.error) throw new Error(data.error);
+        resultEl.innerHTML = `
+          <img class="cv-preview" src="${reader.result}">
+          ${data.suggestions.map(s => `
+            <div class="cv-suggestion">
+              <span>${esc(s)}</span>
+              <button class="cv-btn" onclick="navigator.clipboard.writeText('${esc(s).replace(/'/g,"\\'")}')">Copiar</button>
+            </div>
+          `).join('')}
+        `;
+      }catch(e){
+        resultEl.innerHTML = `<img class="cv-preview" src="${reader.result}"><div class="cv-error">No se pudo analizar la captura. Revisa que /api/analizar-captura esté desplegado y tenga tu clave configurada.</div>`;
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  async function renderTips(){
+    if(!sb) return;
+    const container = document.getElementById('tips-container');
+    const { data, error } = await sb.from('tips').select('*').order('category').order('sort_order');
+    if(error){ container.innerHTML = `<div class="cv-error">Error cargando consejos: ${esc(error.message)}</div>`; return; }
+
+    const labels = { audio: 'Audios', foto: 'Fotos', general: 'Reglas generales' };
+    const grouped = {};
+    (data||[]).forEach(t => { (grouped[t.category] = grouped[t.category] || []).push(t); });
+
+    container.innerHTML = Object.keys(grouped).map(cat => `
+      <div class="cv-section-title">${esc(labels[cat] || cat)}</div>
+      ${grouped[cat].map(t => `
+        <div class="cv-tip">
+          <p class="tip-title">${esc(t.title)}</p>
+          <p>${esc(t.text)}</p>
+        </div>
+      `).join('')}
+    `).join('');
+  }
+
+  let chatHistory = [];
+
+  window.sendChatMessage = async function(){
+    const input = document.getElementById('chat-input');
+    const text = input.value.trim();
+    if(!text) return;
+    input.value = '';
+
+    chatHistory.push({ role: 'user', content: text });
+    renderChat();
+
+    const chatEl = document.getElementById('chat-messages');
+    chatEl.innerHTML += `<div class="cv-msg assistant" id="chat-loading">Pensando...</div>`;
+    chatEl.scrollTop = chatEl.scrollHeight;
+
+    try{
+      const response = await fetch('/api/chat-coach', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ messages: chatHistory })
+      });
+      const data = await response.json();
+      if(data.error) throw new Error(data.error);
+      chatHistory.push({ role: 'assistant', content: data.reply });
+    }catch(e){
+      chatHistory.push({ role: 'assistant', content: 'No se pudo conectar con el coach. Revisa que /api/chat-coach esté desplegado y tenga tu clave configurada.' });
+    }
+    renderChat();
+  };
+
+  function renderChat(){
+    const chatEl = document.getElementById('chat-messages');
+    chatEl.innerHTML = chatHistory.map(m => `<div class="cv-msg ${m.role}">${esc(m.content)}</div>`).join('');
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  document.querySelectorAll('.cv-view-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.cv-view-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const view = btn.dataset.view;
+      document.getElementById('view-fases').style.display = view==='fases' ? 'block' : 'none';
+      document.getElementById('view-comunidad').style.display = view==='comunidad' ? 'block' : 'none';
+      document.getElementById('view-pantallazo').style.display = view==='pantallazo' ? 'block' : 'none';
+      document.getElementById('view-consejos').style.display = view==='consejos' ? 'block' : 'none';
+      document.getElementById('view-coach').style.display = view==='coach' ? 'block' : 'none';
+      if(view==='comunidad') renderCommunity();
+      if(view==='consejos') renderTips();
+    });
+  });
+
+  renderRail();
+  renderPhase();
+</script>
+</body>
+</html>
