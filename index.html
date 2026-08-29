@@ -196,8 +196,8 @@
   // 1) CONFIGURA AQUÍ TUS CLAVES DE SUPABASE
   //    (Project Settings → API en tu proyecto de Supabase)
   // ============================================================
-  const SUPABASE_URL = 'https://uzgzbrbkllnvcdhjnsoo.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_jRYUoBQxTVC63NHAJmSxCQ_SflB6_jT';
+  const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';
+  const SUPABASE_ANON_KEY = 'TU_ANON_KEY_AQUI';
 
   let sb = null;
   if (SUPABASE_URL.includes('TU-PROYECTO')) {
@@ -376,9 +376,12 @@
         if(data.error) throw new Error(data.error);
         resultEl.innerHTML = `
           <img class="cv-preview" src="${reader.result}">
-          ${data.suggestions.map(s => `
+          ${data.suggestions.map((s,i) => `
             <div class="cv-suggestion">
-              <span>${esc(s)}</span>
+              <div>
+                <span class="cat" style="display:block; margin-bottom:4px;">${['Principal','Coqueta','Divertida'][i] || ''}</span>
+                <span>${esc(s)}</span>
+              </div>
               <button class="cv-btn" onclick="navigator.clipboard.writeText('${esc(s).replace(/'/g,"\\'")}')">Copiar</button>
             </div>
           `).join('')}
