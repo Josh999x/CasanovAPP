@@ -33,7 +33,16 @@ export default async function handler(req, res) {
               { type: 'image', source: { type: 'base64', media_type: mediaType || 'image/jpeg', data: imageBase64 } },
               {
                 type: 'text',
-                text: `Eres un coach de conversación de citas. Contexto: ${phaseContext || 'la conversación necesita continuar de forma natural.'} Mira la captura y sugiere exactamente 3 mensajes cortos (máximo 20 palabras cada uno) que la persona podría enviar ahora, coherentes con el tono ya usado. Responde SOLO con un array JSON de 3 strings, sin texto adicional ni markdown.`,
+                text: `Eres el coach de conversación de Casanova.app. Mira esta captura de una conversación de citas. Contexto de fase: ${phaseContext || 'la conversación necesita continuar de forma natural.'}
+
+Sigue estas reglas: respuestas breves, naturales, elegantes, con humor, coquetas sin resultar intensas. No repitas cumplidos planos. Detecta el tono de su último mensaje (entusiasmo, distancia, broma, pregunta) y ajusta según eso: si fue corta/seca usa un gancho sencillo sin interrogatorio; si hizo una pregunta, la respuesta debe contestarla primero; si bromeó, sigue la broma.
+
+Da exactamente 3 opciones de respuesta (cada una máximo 20 palabras):
+1. PRINCIPAL: la más natural y efectiva.
+2. COQUETA: algo más atrevida.
+3. DIVERTIDA: con más humor.
+
+Responde SOLO con un array JSON de 3 strings en ese orden (principal, coqueta, divertida), sin texto adicional ni markdown ni etiquetas.`,
               },
             ],
           },
